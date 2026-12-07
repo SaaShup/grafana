@@ -61,7 +61,7 @@ sha() { sha256sum | cut -d' ' -f1; }
 check_dashboards() {
   local auth="$1" expected actual
   # invalid files are already reported by the static check
-  expected=$(for f in "$ROOT"/dashboards/*.json; do jq -r .title "$f" 2>/dev/null || true; done | sort)
+  expected=$(for f in "$ROOT"/dashboards/*.json; do jq -r '.title // .spec.title' "$f" 2>/dev/null || true; done | sort)
   actual=$(api "$auth" 'search?type=dash-db' | jq -r '.[].title' | sort)
   check "all dashboards provisioned ($(echo "$expected" | wc -l))" "$actual" "$expected"
 }
@@ -92,7 +92,7 @@ check_no_provisioning_errors() {
 echo "== Static: dashboards only use the \${datasource} variable"
 for f in "$ROOT"/dashboards/*.json; do
   jq empty "$f" 2>/dev/null || { fail "$(basename "$f"): invalid JSON"; continue; }
-  bad=$(jq -r '[.. | objects | .datasource? // empty | if type == "object" then .uid else . end
+  bad=$(jq -r '[.. | objects | .datasource? // empty | if type == "object" then (.uid // .name) else . end
                 | select(. != "${datasource}" and . != "-- Grafana --" and . != "grafana")] | unique | join(", ")' "$f")
   check "$(basename "$f")" "$bad" ""
 done
